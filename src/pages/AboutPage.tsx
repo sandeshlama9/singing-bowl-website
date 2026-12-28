@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react';
-import { BRAND, MEDIA } from '../data/siteContent';
+import { BRAND, MEDIA } from '../content/siteContent';
 import type { InquiryPrefill } from '../components/InquiryForm';
 import { ResilientImage } from '../components/ResilientImage';
 

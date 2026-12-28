@@ -4,8 +4,8 @@ import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import type { InquiryPrefill } from './components/InquiryForm';
 import { HomePage } from './pages/HomePage';
-import { SEO_BY_ROUTE, getCategoryBySlug } from './data/siteContent';
-import { DEFAULT_PRODUCTS } from './data/defaultCatalog';
+import { SEO_BY_ROUTE, getCategoryBySlug } from './content/siteContent';
+import { DEFAULT_PRODUCTS } from './content/defaultCatalog';
 import type { ProductItem } from './types';
 
 const AboutPage = lazy(() =>

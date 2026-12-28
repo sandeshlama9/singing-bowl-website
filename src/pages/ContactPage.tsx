@@ -1,5 +1,5 @@
 import { ArrowUpRight, Instagram, MapPin, MessageCircle } from 'lucide-react';
-import { BRAND, buildWhatsAppLink } from '../data/siteContent';
+import { BRAND, buildWhatsAppLink } from '../content/siteContent';
 import { InquiryForm, type InquiryPrefill } from '../components/InquiryForm';
 
 interface ContactPageProps {

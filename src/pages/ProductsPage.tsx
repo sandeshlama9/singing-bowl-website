@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { CATEGORIES, buildWhatsAppLink, getCategoryBySlug } from '../data/siteContent';
+import { CATEGORIES, buildWhatsAppLink, getCategoryBySlug } from '../content/siteContent';
 import type { ProductItem } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import type { InquiryPrefill } from '../components/InquiryForm';

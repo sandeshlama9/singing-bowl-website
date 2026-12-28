@@ -1,5 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
-import { BRAND, CATEGORIES, buildWhatsAppLink } from '../data/siteContent';
+import { BRAND, CATEGORIES, buildWhatsAppLink } from '../content/siteContent';
 
 interface FooterProps {
   onNavigate: (path: string) => void;

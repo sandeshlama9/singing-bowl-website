@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, LogOut, Plus, Trash2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { CATEGORIES, MEDIA } from '../data/siteContent';
+import { CATEGORIES, MEDIA } from '../content/siteContent';
 import type { AdminInquiryRecord, ProductCategory, ProductItem } from '../types';
 
 interface PortalPageProps {
@@ -343,7 +343,7 @@ export function PortalPage({ onCatalogChanged }: PortalPageProps) {
             <p className="text-sm text-[#475066] leading-relaxed">
               This deployment is running as a static site, so the live Owner Portal backend API
               (<code>server.ts</code>) is not active here. Product catalog updates can be edited
-              directly in <code>src/data/defaultCatalog.ts</code> before redeploying, or run on a
+              directly in <code>src/content/defaultCatalog.ts</code> before redeploying, or run on a
               persistent Node.js host with <code>npm start</code>.
             </p>
           </div>

@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { MEDIA, buildWhatsAppLink } from '../data/siteContent';
+import { MEDIA, buildWhatsAppLink } from '../content/siteContent';
 import type { InquiryPrefill } from '../components/InquiryForm';
 import { ResilientImage } from '../components/ResilientImage';
 

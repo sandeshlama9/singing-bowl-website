@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react';
-import { CRAFT_COMPARISON, MANUFACTURING_STAGES } from '../data/siteContent';
+import { CRAFT_COMPARISON, MANUFACTURING_STAGES } from '../content/siteContent';
 import type { InquiryPrefill } from '../components/InquiryForm';
 import { ResilientImage } from '../components/ResilientImage';
 

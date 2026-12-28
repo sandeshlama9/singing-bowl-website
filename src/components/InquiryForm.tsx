@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Upload, X, ArrowUpRight, AlertCircle } from 'lucide-react';
-import { BRAND, CATEGORY_OPTIONS } from '../data/siteContent';
+import { BRAND, CATEGORY_OPTIONS } from '../content/siteContent';
 import type { InquirySubmissionResponse } from '../types';
 
 export interface InquiryPrefill {

@@ -8,7 +8,7 @@ import {
   INSTAGRAM_GALLERY,
   MEDIA,
   buildWhatsAppLink,
-} from '../data/siteContent';
+} from '../content/siteContent';
 import type { InquiryPrefill } from '../components/InquiryForm';
 import { ResilientImage } from '../components/ResilientImage';
 import { LightboxModal, type LightboxItem } from '../components/LightboxModal';

@@ -1,5 +1,5 @@
 import { MessageCircle } from 'lucide-react';
-import { buildWhatsAppLink } from '../data/siteContent';
+import { buildWhatsAppLink } from '../content/siteContent';
 
 interface FloatingWhatsAppProps {
   currentPath: string;

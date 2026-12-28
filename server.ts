@@ -15,7 +15,7 @@ const CATALOG_FILE = path.resolve(DATA_DIR, 'catalog.json');
 const INQUIRIES_FILE = path.resolve(DATA_DIR, 'inquiries.json');
 const AUTH_FILE = path.resolve(DATA_DIR, 'auth.json');
 
-import { DEFAULT_CATALOG_IMAGES, DEFAULT_PRODUCTS } from './src/data/defaultCatalog.ts';
+import { DEFAULT_CATALOG_IMAGES, DEFAULT_PRODUCTS } from './src/content/defaultCatalog.ts';
 
 const VALID_CATEGORIES = [
   'handmade-singing-bowls',

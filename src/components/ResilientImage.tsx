@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import { isSpecialtyCropImage } from '../data/siteContent';
+import { isSpecialtyCropImage } from '../content/siteContent';
 
 interface ResilientImageProps {
   src: string;
