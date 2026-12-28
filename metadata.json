@@ -1,0 +1,8 @@
+{
+  "name": "Authentic Singing Bowl Nepal",
+  "description": "Nepal-based manufacturer and international wholesale exporter of handmade and machine-made singing bowls, custom artwork, engraving, and OEM private-label orders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
