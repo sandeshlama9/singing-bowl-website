@@ -26,7 +26,7 @@ const PILLARS = [
   {
     title: 'Engraving & Private-Label Services',
     description:
-      'In-house engraving machines apply business logos, custom crests, names, and ornamental borders cleanly across single custom commissions and bulk OEM orders.',
+      'In-house engraving machines apply business logos, custom crests, names, and ornamental borders cleanly across bulk OEM orders and custom requests arranged in advance.',
   },
   {
     title: 'In-House Quality Inspection',

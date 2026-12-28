@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Upload, X, ArrowUpRight, AlertCircle } from 'lucide-react';
-import { CATEGORY_OPTIONS } from '../data/siteContent';
+import { BRAND, CATEGORY_OPTIONS } from '../data/siteContent';
 import type { InquirySubmissionResponse } from '../types';
 
 export interface InquiryPrefill {
@@ -21,7 +21,9 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
   const [country, setCountry] = useState('');
   const [email, setEmail] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [productInterest, setProductInterest] = useState(prefill?.product || CATEGORY_OPTIONS[0].label);
+  const [productInterest, setProductInterest] = useState(
+    prefill?.product || CATEGORY_OPTIONS[0].label
+  );
   const [manufacturingPreference, setManufacturingPreference] = useState(
     prefill?.method || 'Open to Both (Handmade & Machine-Made)'
   );
@@ -41,6 +43,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
   } | null>(null);
   const [fileError, setFileError] = useState('');
   const [formError, setFormError] = useState('');
+  const [staticFallbackUrl, setStaticFallbackUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<InquirySubmissionResponse | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -51,6 +54,26 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
     if (prefill?.engraving !== undefined) setLogoOrEngravingRequired(prefill.engraving ? 'Yes' : 'No');
     if (prefill?.method) setManufacturingPreference(prefill.method);
   }, [prefill]);
+
+  const buildWhatsAppSummary = (referenceId?: string) => {
+    const lines = [
+      'Hello Authentic Singing Bowl Nepal,',
+      referenceId
+        ? `I submitted a wholesale inquiry (${referenceId}).`
+        : 'I would like to send a wholesale manufacturing inquiry:',
+      `Name: ${fullName.trim()}`,
+      `Company: ${companyName.trim()} (${country.trim()})`,
+      `Email: ${email.trim()}`,
+      `WhatsApp: ${whatsappNumber.trim()}`,
+      `Product: ${productInterest.trim()}`,
+      `Method: ${manufacturingPreference}`,
+      `Quantity: ${orderQuantity.trim()}`,
+      `Custom Artwork: ${customArtworkRequired} | Engraving/Logo: ${logoOrEngravingRequired}`,
+      `Message: ${message.trim()}`,
+      artworkFile ? `(I also have a reference image ready to attach: ${artworkFile.fileName})` : '',
+    ].filter(Boolean);
+    return `https://wa.me/${BRAND.whatsappDigits}?text=${encodeURIComponent(lines.join('\n'))}`;
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError('');
@@ -91,6 +114,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    setStaticFallbackUrl(null);
 
     if (
       !fullName.trim() ||
@@ -111,40 +135,89 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
       return;
     }
 
+    const payload = {
+      fullName: fullName.trim(),
+      companyName: companyName.trim(),
+      country: country.trim(),
+      email: email.trim(),
+      whatsappNumber: whatsappNumber.trim(),
+      productInterest: productInterest.trim(),
+      manufacturingPreference,
+      orderQuantity: orderQuantity.trim(),
+      customArtworkRequired,
+      logoOrEngravingRequired,
+      message: message.trim(),
+      artworkUpload: artworkFile
+        ? {
+            fileName: artworkFile.fileName,
+            dataBase64: artworkFile.dataBase64,
+          }
+        : undefined,
+    };
+
+    const externalEndpoint = (
+      import.meta.env.VITE_INQUIRY_ENDPOINT as string | undefined
+    )?.trim();
+
     setSubmitting(true);
     try {
+      // 1. Try built-in server API (available when running Express server.ts)
       const response = await fetch('/api/inquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          companyName: companyName.trim(),
-          country: country.trim(),
-          email: email.trim(),
-          whatsappNumber: whatsappNumber.trim(),
-          productInterest: productInterest.trim(),
-          manufacturingPreference,
-          orderQuantity: orderQuantity.trim(),
-          customArtworkRequired,
-          logoOrEngravingRequired,
-          message: message.trim(),
-          artworkUpload: artworkFile
-            ? {
-                fileName: artworkFile.fileName,
-                dataBase64: artworkFile.dataBase64,
-              }
-            : undefined,
-        }),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
       });
+      const contentType = response.headers.get('content-type') || '';
 
-      const data = await response.json();
-      if (!response.ok) {
-        setFormError(data.error || 'Could not submit inquiry. Please try again.');
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        if (!response.ok) {
+          setFormError(data.error || 'Could not submit inquiry. Please try again.');
+          return;
+        }
+        setConfirmation(data as InquirySubmissionResponse);
         return;
       }
-      setConfirmation(data as InquirySubmissionResponse);
+
+      // 2. If deployed statically on Vercel without Express API, check configured external endpoint
+      if (externalEndpoint && /^https:\/\//i.test(externalEndpoint)) {
+        const extRes = await fetch(externalEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            ...payload,
+            artworkUpload: undefined,
+            artworkNote: artworkFile ? `Attached filename: ${artworkFile.fileName}` : 'None',
+          }),
+        });
+        if (!extRes.ok) {
+          setFormError(
+            'We could not deliver your inquiry through the form service right now. Please send it directly via WhatsApp below.'
+          );
+          setStaticFallbackUrl(buildWhatsAppSummary());
+          return;
+        }
+        setConfirmation({
+          success: true,
+          referenceId: 'SUBMITTED',
+          receivedAt: new Date().toISOString(),
+          hasArtwork: Boolean(artworkFile),
+          artworkFileName: artworkFile?.fileName || null,
+          whatsappUrl: buildWhatsAppSummary(),
+        });
+        return;
+      }
+
+      // 3. Honest fallback when static hosting has no form backend configured — never fake success!
+      setFormError(
+        'Direct web-form storage is not connected on this static hosting deployment yet. Your inquiry details are ready — click the button below to send everything straight to our WhatsApp desk.'
+      );
+      setStaticFallbackUrl(buildWhatsAppSummary());
     } catch {
-      setFormError('Network error while submitting inquiry. Please try again or contact us on WhatsApp.');
+      setFormError(
+        'Unable to reach the inquiry server right now. You can send your completed details directly via WhatsApp below.'
+      );
+      setStaticFallbackUrl(buildWhatsAppSummary());
     } finally {
       setSubmitting(false);
     }
@@ -161,11 +234,12 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
     setMessage('');
     clearFile();
     setFormError('');
+    setStaticFallbackUrl(null);
   };
 
   if (confirmation) {
     return (
-      <div className="bg-[#F8F6F0] border border-[#E5E0D5] p-8 md:p-10">
+      <div className="bg-[#F8F6F0] border border-[#E5E0D5] p-6 sm:p-8 md:p-10">
         <div className="flex items-start gap-4 mb-6">
           <CheckCircle2 className="w-7 h-7 text-[#1E2A5A] shrink-0 mt-0.5" strokeWidth={1.75} />
           <div>
@@ -203,7 +277,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             href={confirmation.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#1E2A5A] hover:bg-[#141D40] transition-colors rounded-sm whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-medium text-white bg-[#1E2A5A] hover:bg-[#141D40] transition-colors rounded-sm whitespace-nowrap"
           >
             <span>Continue on WhatsApp</span>
             <ArrowUpRight className="w-4 h-4" />
@@ -211,7 +285,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
           <button
             type="button"
             onClick={resetForm}
-            className="inline-flex items-center justify-center px-6 py-3 text-sm font-medium text-[#1E2A5A] bg-white border border-[#E5E0D5] hover:border-[#1E2A5A] transition-colors rounded-sm whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center justify-center px-6 py-3 min-h-[44px] text-sm font-medium text-[#1E2A5A] bg-white border border-[#E5E0D5] hover:border-[#1E2A5A] transition-colors rounded-sm whitespace-nowrap cursor-pointer"
           >
             Submit Another Inquiry
           </button>
@@ -220,23 +294,37 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
     );
   }
 
+  // text-base (16px) on mobile prevents automatic iPhone Safari zoom on input focus.
   const inputClass =
-    'w-full px-3.5 py-2.5 text-sm bg-white border border-[#D8D1C2] text-[#141926] placeholder:text-[#7A8294] focus:border-[#1E2A5A] transition-colors rounded-sm';
+    'w-full px-3.5 py-2.5 min-h-[44px] text-base md:text-sm bg-white border border-[#D8D1C2] text-[#141926] placeholder:text-[#7A8294] focus:border-[#1E2A5A] transition-colors rounded-sm';
   const labelClass = 'block text-xs font-semibold text-[#1E2A5A] mb-1.5';
 
   return (
     <form
       onSubmit={handleSubmit}
       noValidate
-      className={compact ? 'space-y-5' : 'bg-[#F8F6F0] border border-[#E5E0D5] p-6 md:p-10 space-y-6'}
+      className={compact ? 'space-y-5' : 'bg-[#F8F6F0] border border-[#E5E0D5] p-5 sm:p-8 md:p-10 space-y-6'}
     >
       {formError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 p-4 bg-white border border-[#C8102E]/40 text-sm text-[#8F0C22]"
+          className="p-4 bg-white border border-[#C8102E]/40 text-sm text-[#8F0C22] space-y-3"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{formError}</span>
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{formError}</span>
+          </div>
+          {staticFallbackUrl && (
+            <a
+              href={staticFallbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-xs font-medium text-white bg-[#1E2A5A] hover:bg-[#141D40] rounded-sm transition-colors"
+            >
+              <span>Send Filled Inquiry on WhatsApp</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          )}
         </div>
       )}
 
@@ -249,6 +337,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             id="inq-fullName"
             type="text"
             required
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Your full name"
@@ -264,6 +353,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             id="inq-companyName"
             type="text"
             required
+            autoComplete="organization"
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
             placeholder="Company, studio, or brand name"
@@ -279,6 +369,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             id="inq-country"
             type="text"
             required
+            autoComplete="country-name"
             value={country}
             onChange={(e) => setCountry(e.target.value)}
             placeholder="Destination country"
@@ -294,6 +385,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             id="inq-email"
             type="email"
             required
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@company.com"
@@ -309,6 +401,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             id="inq-whatsapp"
             type="tel"
             required
+            autoComplete="tel"
             value={whatsappNumber}
             onChange={(e) => setWhatsappNumber(e.target.value)}
             placeholder="+1 555 000 0000"
@@ -326,7 +419,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             required
             value={orderQuantity}
             onChange={(e) => setOrderQuantity(e.target.value)}
-            placeholder="e.g., 50 bowls, 20 chakra sets, or single custom piece"
+            placeholder="e.g., 50 bowls, 20 chakra sets, or prior-arranged custom project"
             className={inputClass}
           />
         </div>
@@ -361,7 +454,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
             className={inputClass}
           >
             <option value="Open to Both (Handmade & Machine-Made)">
-              Open to Both (Handmade & Machine-Made)
+              Open to Both (Handmade &amp; Machine-Made)
             </option>
             <option value="Handmade">Handmade Singing Bowls</option>
             <option value="Machine-Made">Machine-Made Singing Bowls</option>
@@ -379,7 +472,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
                 key={option}
                 type="button"
                 onClick={() => setCustomArtworkRequired(option)}
-                className={`flex-1 py-2.5 px-4 text-sm font-medium border rounded-sm transition-colors cursor-pointer ${
+                className={`flex-1 py-2.5 px-4 min-h-[44px] text-sm font-medium border rounded-sm transition-colors cursor-pointer ${
                   customArtworkRequired === option
                     ? 'bg-[#1E2A5A] text-white border-[#1E2A5A]'
                     : 'bg-white text-[#475066] border-[#D8D1C2] hover:border-[#1E2A5A]'
@@ -399,7 +492,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
                 key={option}
                 type="button"
                 onClick={() => setLogoOrEngravingRequired(option)}
-                className={`flex-1 py-2.5 px-4 text-sm font-medium border rounded-sm transition-colors cursor-pointer ${
+                className={`flex-1 py-2.5 px-4 min-h-[44px] text-sm font-medium border rounded-sm transition-colors cursor-pointer ${
                   logoOrEngravingRequired === option
                     ? 'bg-[#1E2A5A] text-white border-[#1E2A5A]'
                     : 'bg-white text-[#475066] border-[#D8D1C2] hover:border-[#1E2A5A]'
@@ -420,7 +513,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
         </p>
 
         {!artworkFile ? (
-          <label className="flex items-center justify-center gap-2.5 px-4 py-5 bg-white border border-dashed border-[#C5BDAE] hover:border-[#1E2A5A] transition-colors rounded-sm cursor-pointer text-sm text-[#475066]">
+          <label className="flex items-center justify-center gap-2.5 px-4 py-5 min-h-[56px] bg-white border border-dashed border-[#C5BDAE] hover:border-[#1E2A5A] transition-colors rounded-sm cursor-pointer text-sm text-[#475066]">
             <Upload className="w-4 h-4 text-[#A67C37]" />
             <span>Attach Reference Image</span>
             <input
@@ -447,7 +540,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
               type="button"
               onClick={clearFile}
               aria-label="Remove reference artwork"
-              className="p-2 text-[#475066] hover:text-[#C8102E] transition-colors cursor-pointer shrink-0"
+              className="p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#475066] hover:text-[#C8102E] transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -458,7 +551,7 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
 
       <div>
         <label htmlFor="inq-message" className={labelClass}>
-          Project Details & Message *
+          Project Details &amp; Message *
         </label>
         <textarea
           id="inq-message"
@@ -475,12 +568,12 @@ export function InquiryForm({ prefill, compact = false }: InquiryFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center justify-center px-8 py-3.5 text-sm font-medium text-white bg-[#1E2A5A] hover:bg-[#141D40] disabled:opacity-60 transition-colors rounded-sm whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center justify-center px-8 py-3.5 min-h-[48px] text-sm font-medium text-white bg-[#1E2A5A] hover:bg-[#141D40] disabled:opacity-60 transition-colors rounded-sm whitespace-nowrap cursor-pointer"
         >
           {submitting ? 'Submitting Inquiry…' : 'Submit Wholesale Inquiry'}
         </button>
         <p className="text-xs text-[#475066]">
-          Direct manufacturer desk · Nepal · Response via email or WhatsApp
+          Direct manufacturer desk · Nepal · Wholesale inquiries &amp; prior-arranged custom orders
         </p>
       </div>
     </form>

@@ -32,7 +32,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
       specs: [
         { label: 'Placement', value: study.placement },
         { label: 'Surface Pairing', value: study.finishPairing },
-        { label: 'Order Scope', value: 'Single commissions & bulk wholesale runs' },
+        { label: 'Order Scope', value: 'Wholesale runs & prior-arranged custom orders' },
       ],
       ctaLabel: 'Commission a Similar Design',
       onCta: () =>
@@ -55,6 +55,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
             src={MEDIA.hero}
             alt="Curated handmade and machine-made brass singing bowls with rosewood mallets crafted in Nepal"
             referrerPolicy="no-referrer"
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
             className="absolute inset-0 w-full h-full object-cover object-center lg:object-right"
           />
           <div

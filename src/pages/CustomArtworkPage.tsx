@@ -30,7 +30,7 @@ export function CustomArtworkPage({ onNavigate }: CustomArtworkPageProps) {
       specs: [
         { label: 'Placement', value: study.placement },
         { label: 'Surface Pairing', value: study.finishPairing },
-        { label: 'Order Scope', value: 'Single piece or bulk custom run' },
+        { label: 'Order Scope', value: 'Wholesale runs & prior-arranged custom orders' },
       ],
       ctaLabel: 'Request Custom Design Quote',
       onCta: () =>
@@ -60,8 +60,8 @@ export function CustomArtworkPage({ onNavigate }: CustomArtworkPageProps) {
             <p className="text-base leading-relaxed text-[#475066] mb-8">
               Make every singing bowl unique. Our in-house artist transforms customer ideas into
               personalized artwork, intricate patterns and distinctive designs. Share your vision,
-              reference images or concepts, and let us bring your ideas to life—for single bespoke
-              pieces or full bulk collections.
+              reference images or concepts, and let us bring your ideas to life—for bulk brand
+              collections and custom projects arranged in advance.
             </p>
             <div className="flex flex-wrap gap-4">
               <button
@@ -222,7 +222,7 @@ export function CustomArtworkPage({ onNavigate }: CustomArtworkPageProps) {
           <div className="bg-[#1E2A5A] text-white p-8 md:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="max-w-xl">
               <h3 className="font-serif-display text-3xl font-semibold text-white mb-2">
-                Single Custom Commission or Bulk Brand Series
+                Wholesale Collections &amp; Prior-Arranged Custom Orders
               </h3>
               <p className="text-sm text-[#D7DCEB] leading-relaxed">
                 Attach a sketch, logo, or reference photograph directly in our inquiry form, or

@@ -28,7 +28,14 @@ export function PortalPage({ onCatalogChanged }: PortalPageProps) {
     configured: boolean;
     isEnvManaged: boolean;
     authenticated: boolean;
-  }>({ loaded: false, configured: false, isEnvManaged: false, authenticated: false });
+    apiUnavailable: boolean;
+  }>({
+    loaded: false,
+    configured: false,
+    isEnvManaged: false,
+    authenticated: false,
+    apiUnavailable: false,
+  });
 
   // Session token stored strictly in React memory
   const [token, setToken] = useState<string | null>(null);
@@ -56,17 +63,37 @@ export function PortalPage({ onCatalogChanged }: PortalPageProps) {
   const checkStatus = useCallback(async (currentToken: string | null) => {
     try {
       const res = await fetch('/api/auth/status', {
-        headers: currentToken ? { Authorization: `Bearer ${currentToken}` } : {},
+        headers: currentToken
+          ? { Authorization: `Bearer ${currentToken}`, Accept: 'application/json' }
+          : { Accept: 'application/json' },
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        setAuthStatus({
+          loaded: true,
+          configured: false,
+          isEnvManaged: false,
+          authenticated: false,
+          apiUnavailable: true,
+        });
+        return;
+      }
       const data = await res.json();
       setAuthStatus({
         loaded: true,
         configured: Boolean(data.configured),
         isEnvManaged: Boolean(data.isEnvManaged),
         authenticated: Boolean(data.authenticated),
+        apiUnavailable: false,
       });
     } catch {
-      setAuthStatus({ loaded: true, configured: false, isEnvManaged: false, authenticated: false });
+      setAuthStatus({
+        loaded: true,
+        configured: false,
+        isEnvManaged: false,
+        authenticated: false,
+        apiUnavailable: true,
+      });
     }
   }, []);
 
@@ -131,7 +158,13 @@ export function PortalPage({ onCatalogChanged }: PortalPageProps) {
       setPasscode('');
       setConfirmPasscode('');
       setToken(data.token);
-      setAuthStatus({ loaded: true, configured: true, isEnvManaged: false, authenticated: true });
+      setAuthStatus({
+        loaded: true,
+        configured: true,
+        isEnvManaged: false,
+        authenticated: true,
+        apiUnavailable: false,
+      });
     } catch {
       setAuthError('Network error while setting passcode.');
     } finally {
@@ -288,12 +321,33 @@ export function PortalPage({ onCatalogChanged }: PortalPageProps) {
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 text-sm bg-white border border-[#D8D1C2] text-[#141926] rounded-sm focus:border-[#1E2A5A]';
+    'w-full px-3.5 py-2.5 min-h-[44px] text-base md:text-sm bg-white border border-[#D8D1C2] text-[#141926] rounded-sm focus:border-[#1E2A5A]';
 
   if (!authStatus.loaded) {
     return (
       <div className="max-w-[1320px] mx-auto px-5 md:px-8 py-24 text-center text-sm text-[#475066]">
         Loading Owner Portal…
+      </div>
+    );
+  }
+
+  if (authStatus.apiUnavailable) {
+    return (
+      <div className="bg-[#F8F6F0] py-20 md:py-28 min-h-[60vh]">
+        <div className="max-w-lg mx-auto px-5">
+          <div className="bg-white border border-[#E5E0D5] p-8 md:p-10">
+            <div className="w-8 h-[2px] bg-[#C8102E] mb-4" aria-hidden="true" />
+            <h1 className="font-serif-display text-3xl font-semibold text-[#1E2A5A] mb-3">
+              Owner Portal Requires Server Backend
+            </h1>
+            <p className="text-sm text-[#475066] leading-relaxed">
+              This deployment is running as a static site, so the live Owner Portal backend API
+              (<code>server.ts</code>) is not active here. Product catalog updates can be edited
+              directly in <code>src/data/defaultCatalog.ts</code> before redeploying, or run on a
+              persistent Node.js host with <code>npm start</code>.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }

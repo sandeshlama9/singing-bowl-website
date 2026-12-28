@@ -1,22 +1,46 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import type { InquiryPrefill } from './components/InquiryForm';
 import { HomePage } from './pages/HomePage';
-import { AboutPage } from './pages/AboutPage';
-import { ProductsPage } from './pages/ProductsPage';
-import { ManufacturingPage } from './pages/ManufacturingPage';
-import { CustomArtworkPage } from './pages/CustomArtworkPage';
-import { OemPage } from './pages/OemPage';
-import { ContactPage } from './pages/ContactPage';
-import { PortalPage } from './pages/PortalPage';
 import { SEO_BY_ROUTE, getCategoryBySlug } from './data/siteContent';
+import { DEFAULT_PRODUCTS } from './data/defaultCatalog';
 import type { ProductItem } from './types';
+
+const AboutPage = lazy(() =>
+  import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const ProductsPage = lazy(() =>
+  import('./pages/ProductsPage').then((m) => ({ default: m.ProductsPage }))
+);
+const ManufacturingPage = lazy(() =>
+  import('./pages/ManufacturingPage').then((m) => ({ default: m.ManufacturingPage }))
+);
+const CustomArtworkPage = lazy(() =>
+  import('./pages/CustomArtworkPage').then((m) => ({ default: m.CustomArtworkPage }))
+);
+const OemPage = lazy(() =>
+  import('./pages/OemPage').then((m) => ({ default: m.OemPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const PortalPage = lazy(() =>
+  import('./pages/PortalPage').then((m) => ({ default: m.PortalPage }))
+);
 
 function normalizePath(pathname: string): string {
   if (!pathname || pathname === '/') return '/';
   return pathname.replace(/\/+$/, '') || '/';
+}
+
+function getCanonicalBase(): string {
+  const configured = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/+$/, '');
+  }
+  return window.location.origin;
 }
 
 function updateDocumentMeta(path: string) {
@@ -43,6 +67,24 @@ function updateDocumentMeta(path: string) {
   setMeta('meta[property="og:description"]', meta.description);
   setMeta('meta[name="twitter:title"]', meta.title);
   setMeta('meta[name="twitter:description"]', meta.description);
+  setMeta('meta[name="robots"]', path === '/portal' ? 'noindex, nofollow' : 'index, follow');
+
+  const canonicalUrl = `${getCanonicalBase()}${path === '/' ? '/' : path}`;
+  let ogUrlEl = document.querySelector('meta[property="og:url"]');
+  if (!ogUrlEl) {
+    ogUrlEl = document.createElement('meta');
+    ogUrlEl.setAttribute('property', 'og:url');
+    document.head.appendChild(ogUrlEl);
+  }
+  ogUrlEl.setAttribute('content', canonicalUrl);
+
+  let canonicalEl = document.querySelector('link[rel="canonical"]');
+  if (!canonicalEl) {
+    canonicalEl = document.createElement('link');
+    canonicalEl.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonicalEl);
+  }
+  canonicalEl.setAttribute('href', canonicalUrl);
 }
 
 export default function App() {
@@ -50,22 +92,25 @@ export default function App() {
     normalizePath(window.location.pathname)
   );
   const [inquiryPrefill, setInquiryPrefill] = useState<InquiryPrefill | undefined>(undefined);
-  const [products, setProducts] = useState<ProductItem[]>([]);
-  const [productsLoading, setProductsLoading] = useState(true);
-  const [productsError, setProductsError] = useState('');
+  // Seed immediately with the verified built-in catalog so static Vercel deployments
+  // render instantaneously with zero 404s, then sync live updates when /api/products is present.
+  const [products, setProducts] = useState<ProductItem[]>(DEFAULT_PRODUCTS);
+  const [productsLoading] = useState(false);
+  const [productsError] = useState('');
 
   const fetchProducts = useCallback(async () => {
-    setProductsLoading(true);
-    setProductsError('');
     try {
-      const res = await fetch('/api/products');
-      if (!res.ok) throw new Error('Catalog fetch failed');
+      const res = await fetch('/api/products', {
+        headers: { Accept: 'application/json' },
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) return;
       const data = await res.json();
-      setProducts(Array.isArray(data.products) ? data.products : []);
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        setProducts(data.products);
+      }
     } catch {
-      setProductsError('Unable to load the product catalog right now.');
-    } finally {
-      setProductsLoading(false);
+      // Static hosting mode — built-in verified catalog remains active.
     }
   }, []);
 
@@ -147,9 +192,19 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#141926]">
+    <div className="min-h-[100dvh] flex flex-col bg-white text-[#141926] overflow-x-clip">
       <Header currentPath={currentPath} onNavigate={navigate} />
-      <main className="flex-1">{renderPage()}</main>
+      <main className="flex-1">
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center text-xs text-[#475066]">
+              Loading page…
+            </div>
+          }
+        >
+          {renderPage()}
+        </Suspense>
+      </main>
       <Footer onNavigate={navigate} />
       <FloatingWhatsApp currentPath={currentPath} />
     </div>
